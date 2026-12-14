@@ -28,6 +28,7 @@
  */
 
 import { createServer } from "node:http"
+import { existsSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -122,11 +123,23 @@ export function decodeJwt(token) {
 
 // --- sign-in -----------------------------------------------------------------
 
-function listenOn(port) {
+// listenHost is where the sign-in's loopback server binds. On a desktop it is
+// 127.0.0.1, as DevEco Code's own server: only that computer's browser reaches
+// it. In a container it is 0.0.0.0, so a browser on another computer can reach
+// it through a tunnel (ssh -L <port>:<container ip>:<port>): the page Huawei
+// ends the browser on is a form POST to /callback, whose body cannot be copied
+// out of the address bar, so the request itself has to arrive here.
+// DEVECO_LISTEN_HOST sets it by hand; nothing else may.
+export function listenHost({ env = process.env, docker = existsSync("/.dockerenv") } = {}) {
+  if (env.DEVECO_LISTEN_HOST) return env.DEVECO_LISTEN_HOST
+  return docker ? "0.0.0.0" : "127.0.0.1"
+}
+
+function listenOn(port, host = "127.0.0.1") {
   return new Promise((resolve, reject) => {
     const server = createServer()
     server.once("error", reject)
-    server.listen(port, "127.0.0.1", () => {
+    server.listen(port, host, () => {
       server.off("error", reject)
       resolve(server)
     })
@@ -134,11 +147,11 @@ function listenOn(port) {
 }
 
 // listenLoopback takes the first of DevEco Code's ports that is free.
-export async function listenLoopback(ports = PORTS) {
+export async function listenLoopback(ports = PORTS, host = listenHost()) {
   let last
   for (const port of ports) {
     try {
-      return await listenOn(port)
+      return await listenOn(port, host)
     } catch (e) {
       last = e
     }
@@ -655,4 +668,4 @@ export function createPlugin({
 
 export const DevEcoCodePlugin = async () => createPlugin()
 
-export const _internal = { createPlugin, modelsOf, checkJwt, jwtFor, signedIn, waitForCallback, listenLoopback, agreementsAccepted, agreementPaths, agreementsMessage, europeanTimezone, decodeJwt, ENDPOINTS, PORTS, CLIENT_VERSION }
+export const _internal = { createPlugin, modelsOf, checkJwt, jwtFor, signedIn, waitForCallback, listenLoopback, listenHost, agreementsAccepted, agreementPaths, agreementsMessage, europeanTimezone, decodeJwt, ENDPOINTS, PORTS, CLIENT_VERSION }

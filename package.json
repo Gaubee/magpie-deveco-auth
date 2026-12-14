@@ -1,6 +1,6 @@
 {
   "name": "@gaubee/opencode-deveco-auth",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "DevEco Code's built-in models with your HUAWEI ID in OpenCode and magpie, made to sign in from a server or Docker: the callback address is pasted back. Unofficial.",
   "type": "module",
   "main": "./opencode.mjs",

@@ -57,24 +57,33 @@ magpie plugin login deveco
 
 ## Sign in from a server or Docker
 
-The browser runs on your computer; the plugin's loopback server runs on the server, inside the
-container. Huawei sends the browser back to `http://127.0.0.1:<port>/callback?…`, which on your
-computer is nothing — that page will fail to load, and that is expected.
+The plugin's sign-in server runs where magpie runs — on the server, inside the container — and
+Huawei ends the browser on **a form POST to `http://localhost:<port>/callback`**. A POST body never
+shows in an address bar, so the "paste the address back" trick magpie uses for other providers
+cannot work here: the **request itself** has to arrive at the plugin's port.
 
-1. Start the sign-in (magpie's Plugins page, or `magpie plugin login deveco`) and copy the
-   `https://cn.devecostudio.huawei.com/console/DevEcoIDE/apply?port=…` link into your own browser.
-2. Sign in with your HUAWEI ID. The browser ends on a page that won't load:
-   `http://127.0.0.1:34567/callback?code=…&tempToken=…&siteId=1`.
-3. Copy that **whole address** from the address bar and paste it back:
-   - magpie's window: the sign-in box's *Callback URL* field, then *Finish sign-in*;
-   - the terminal: `magpie plugin login deveco` prints
-     *"paste its whole address here and press Enter"* — paste and press Enter.
+In a container the plugin therefore binds `0.0.0.0` instead of `127.0.0.1`
+(`listenHost`, `DEVECO_LISTEN_HOST` overrides it), and a tunnel from your computer finishes the
+sign-in by itself:
 
-magpie then opens the address at `127.0.0.1:<port>` **inside the same machine**, where the plugin
-is listening, and the sign-in finishes. Nothing needs to be published or forwarded.
+```sh
+# the container's address, on the host's Docker network (172.17.0.2 is the default bridge)
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' magpie
 
-The agreements record in Docker lives on the volume: `/config/state/deveco/product-agreement.json`
-(the image sets `XDG_STATE_HOME=/config/state` and `HOME=/config/home`):
+# on the computer whose browser signs in: forward the ports the sign-in may use
+ssh -N -L 10101:172.17.0.2:10101 \
+       -L 34567:172.17.0.2:34567 -L 34568:172.17.0.2:34568 \
+       -L 34569:172.17.0.2:34569 -L 34570:172.17.0.2:34570 you@server
+```
+
+Then click sign-in. The login link says which port it took (`…apply?port=10101&…`); the browser
+ends on `http://localhost:10101/callback` and the account appears by itself — no copying.
+
+If the container cannot be reached that way, run the sign-in on the computer with the browser
+instead: `node scripts/selfcheck.mjs` shows the flow, and `magpie plugin login deveco` on a local
+magpie writes the same account record. The agreements record still has to exist where magpie runs
+(see below); in Docker it is `/config/state/deveco/product-agreement.json` (the image sets
+`XDG_STATE_HOME=/config/state` and `HOME=/config/home`):
 
 ```sh
 docker exec -u 65532 magpie sh -c \

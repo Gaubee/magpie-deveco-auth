@@ -3,7 +3,7 @@ import { createServer } from "node:http"
 import { join } from "node:path"
 import { DevEcoCodePlugin, _internal } from "../index.mjs"
 
-const { createPlugin, modelsOf, agreementsAccepted, agreementPaths, agreementsMessage, waitForCallback } = _internal
+const { createPlugin, modelsOf, agreementsAccepted, agreementPaths, agreementsMessage, listenHost } = _internal
 
 const b64url = (o) => Buffer.from(JSON.stringify(o)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 const JWT = `${b64url({ alg: "HS256" })}.${b64url({ userId: "1234567", userName: "alice", exp: 1999999999 })}.sig`
@@ -158,6 +158,16 @@ describe("sign-in", () => {
     // an explicit file wins, for a magpie whose state is elsewhere
     expect(await agreementsAccepted({ env: { DEVECO_AGREEMENT_FILE: statePath, XDG_STATE_HOME: "/nowhere" }, home: "/home", read })).toBe(true)
     expect(agreementPaths({ env: { XDG_STATE_HOME: "/state" }, home: "/home" })[0]).toBe(statePath)
+  })
+})
+
+describe("where the sign-in listens", () => {
+  test("a desktop keeps it on the loopback, a container opens it to a tunnel", () => {
+    expect(listenHost({ env: {}, docker: false })).toBe("127.0.0.1")
+    expect(listenHost({ env: {}, docker: true })).toBe("0.0.0.0")
+    // Huawei ends the browser on a form POST, which an address bar cannot
+    // carry out: the request itself has to reach this machine
+    expect(listenHost({ env: { DEVECO_LISTEN_HOST: "127.0.0.1" }, docker: true })).toBe("127.0.0.1")
   })
 })
 
